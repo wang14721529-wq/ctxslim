@@ -1,0 +1,189 @@
+"""Terminal output cleaner and structured log compressor for LLM context windows."""
+from __future__ import annotations
+
+import math
+import re
+from dataclasses import dataclass
+from typing import List, Tuple
+
+_ANSI_RE = re.compile(r"\x1b\[[0-9;?]*[ -/]*[@-~]|\x1b\][^\x07]*(?:\x07|\x1b\\)")
+_HIGHLIGHT_RE = re.compile(
+    r"(?i)\b(error|failed|failure|exception|traceback|assertionerror|fatal|panic|warning|warn|"
+    r"syntaxerror|typeerror|importerror|passed|skipped|summary|exit code|timed out)\b|"
+    r"^\s*(E\s{2,}|FAILED\s|ERROR\s|File \".*\", line \d+)"
+)
+_PROGRESS_RE = re.compile(r"^\s*(downloading|fetching|compiling|building|installing|reading|unpacking|\[\s*\d+/\d+\]|\d+%)", re.I)
+
+
+def estimate_tokens(text: str) -> int:
+    """Fast heuristic token estimate (~3.6 chars/token for mixed code + prose + CJK)."""
+    if not text:
+        return 0
+    # CJK characters average ~1-1.5 tokens; ASCII code averages ~4 chars/token.
+    cjk = sum(1 for ch in text if "\u4e00" <= ch <= "\u9fff")
+    other = len(text) - cjk
+    return max(1, int(math.ceil(cjk * 1.2 + other / 4.0)))
+
+
+def strip_ansi_and_cr(text: str) -> str:
+    """Remove ANSI escape codes and collapse carriage-return progress overwrites."""
+    cleaned = _ANSI_RE.sub("", text).replace("\r\n", "\n")
+    out_lines: List[str] = []
+    for raw_line in cleaned.split("\n"):
+        if "\r" in raw_line:
+            parts = [p for p in raw_line.split("\r") if p]
+            out_lines.append(parts[-1] if parts else "")
+        else:
+            out_lines.append(raw_line)
+    # Trim single trailing empty line if input ended with newline
+    if text.endswith("\n") and out_lines and out_lines[-1] == "":
+        out_lines.pop()
+    return "\n".join(out_lines)
+
+
+def fold_repetitive_lines(lines: List[str]) -> Tuple[List[str], int]:
+    """Collapse consecutive duplicate lines and runs of noisy progress lines."""
+    if not lines:
+        return [], 0
+    out: List[str] = []
+    folded = 0
+    i = 0
+    n = len(lines)
+    while i < n:
+        cur = lines[i]
+        # 1. Exact consecutive duplicates
+        j = i + 1
+        while j < n and lines[j] == cur:
+            j += 1
+        if j - i >= 3:
+            out.append(cur)
+            out.append(f"  ... ({j - i - 1} identical lines omitted)")
+            folded += j - i - 1
+            i = j
+            continue
+
+        # 2. Long runs of progress/build chatter (keep first + last)
+        if _PROGRESS_RE.match(cur):
+            k = i + 1
+            while k < n and _PROGRESS_RE.match(lines[k]) and not _HIGHLIGHT_RE.search(lines[k]):
+                k += 1
+            if k - i >= 6:
+                out.append(cur)
+                out.append(f"  ... ({k - i - 2} progress lines folded)")
+                out.append(lines[k - 1])
+                folded += k - i - 2
+                i = k
+                continue
+
+        out.append(cur)
+        i += 1
+    return out, folded
+
+
+@dataclass
+class CompressionResult:
+    summary: str
+    raw_bytes: int
+    slim_bytes: int
+    raw_lines: int
+    folded_lines: int
+    est_tokens_raw: int
+    est_tokens_slim: int
+
+    @property
+    def saved_bytes(self) -> int:
+        return max(0, self.raw_bytes - self.slim_bytes)
+
+    @property
+    def saved_pct(self) -> float:
+        if self.raw_bytes <= 0:
+            return 0.0
+        return round(max(0.0, (1.0 - self.slim_bytes / self.raw_bytes) * 100.0), 1)
+
+    @property
+    def saved_tokens(self) -> int:
+        return max(0, self.est_tokens_raw - self.est_tokens_slim)
+
+    def to_dict(self) -> dict:
+        return {
+            "raw_bytes": self.raw_bytes,
+            "slim_bytes": self.slim_bytes,
+            "raw_lines": self.raw_lines,
+            "folded_lines": self.folded_lines,
+            "est_tokens_raw": self.est_tokens_raw,
+            "est_tokens_slim": self.est_tokens_slim,
+            "saved_tokens": self.saved_tokens,
+            "saved_pct": self.saved_pct,
+        }
+
+
+def compress_output(
+    text: str,
+    max_chars: int = 2400,
+    head_lines: int = 18,
+    tail_lines: int = 22,
+    entry_id: str = "",
+) -> CompressionResult:
+    """Compress verbose terminal or log output into a high-signal context summary."""
+    raw_bytes = len(text.encode("utf-8", "replace"))
+    est_raw = estimate_tokens(text)
+
+    cleaned = strip_ansi_and_cr(text)
+    raw_lines = cleaned.splitlines()
+    folded_lines_list, folded_count = fold_repetitive_lines(raw_lines)
+    joined = "\n".join(folded_lines_list)
+
+    if len(joined) <= max_chars:
+        summary = joined
+    else:
+        total = len(folded_lines_list)
+        head = folded_lines_list[:head_lines]
+        tail = folded_lines_list[max(head_lines, total - tail_lines):]
+
+        # Pull high-signal error/warning/summary lines from the middle section
+        mid_start = head_lines
+        mid_end = max(head_lines, total - tail_lines)
+        highlights: List[str] = []
+        for idx in range(mid_start, mid_end):
+            ln = folded_lines_list[idx]
+            if _HIGHLIGHT_RE.search(ln):
+                highlights.append(f"L{idx + 1}: {ln[:220]}")
+                if len(highlights) >= 16:
+                    break
+
+        sections: List[str] = []
+        if head:
+            sections.append("--- HEAD ---\n" + "\n".join(head))
+        if highlights:
+            sections.append("--- HIGHLIGHTS (errors/warnings/summary) ---\n" + "\n".join(highlights))
+        else:
+            omitted = max(0, mid_end - mid_start)
+            if omitted:
+                sections.append(f"... ({omitted} middle lines indexed in SQLite FTS5) ...")
+        if tail:
+            sections.append("--- TAIL ---\n" + "\n".join(tail))
+
+        summary = "\n\n".join(sections)
+        if len(summary) > max_chars:
+            keep = max(200, max_chars - 160)
+            half = keep // 2
+            summary = summary[:half] + "\n\n... [truncated; query full output via ctxslim search/slice] ...\n\n" + summary[-half:]
+
+    if entry_id:
+        footer = (
+            f"\n\n[ctxslim entry={entry_id} | lines={len(raw_lines)} | "
+            f"raw={raw_bytes}B -> slim={len(summary.encode('utf-8'))}B | "
+            f"use search_context(entry_id='{entry_id}', query=...) or read_slice(...) for details]"
+        )
+        summary = summary + footer
+
+    slim_bytes = len(summary.encode("utf-8", "replace"))
+    return CompressionResult(
+        summary=summary,
+        raw_bytes=raw_bytes,
+        slim_bytes=slim_bytes,
+        raw_lines=len(raw_lines),
+        folded_lines=folded_count,
+        est_tokens_raw=est_raw,
+        est_tokens_slim=estimate_tokens(summary),
+    )
