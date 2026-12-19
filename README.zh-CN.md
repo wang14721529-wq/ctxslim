@@ -39,6 +39,8 @@ pip install .
 
 ## 接入 MCP Server（Claude Code / Codex CLI / Cursor）
 
+可在 [Glama MCP Server 页面](https://glama.ai/mcp/servers/wang14721529-wq/ctxslim) 查看工具列表、质量评分，或通过 MCP Inspector 在线试用。
+
 ```json
 {
   "mcpServers": {

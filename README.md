@@ -2,6 +2,7 @@
 
 [![CI](https://github.com/wang14721529-wq/ctxslim/actions/workflows/ci.yml/badge.svg)](https://github.com/wang14721529-wq/ctxslim/actions)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
+[![Glama MCP Server](https://glama.ai/mcp/servers/wang14721529-wq/ctxslim/badge)](https://glama.ai/mcp/servers/wang14721529-wq/ctxslim)
 
 **English** | [简体中文](README.zh-CN.md)
 
@@ -41,6 +42,8 @@ pip install .
 ```
 
 ## Connect as an MCP Server
+
+Browse `ctxslim`'s tools, quality score, and try it online via [MCP Inspector on Glama](https://glama.ai/mcp/servers/wang14721529-wq/ctxslim) before installing.
 
 Add to **Claude Code**, **Codex CLI**, or **Cursor**:
 
