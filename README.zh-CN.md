@@ -2,6 +2,8 @@
 
 [English](README.md) | **简体中文**
 
+![ctxslim demo](docs/demo.gif)
+
 ![ctxslim preview](docs/preview.png)
 
 一个**零第三方依赖**、基于本地 **SQLite FTS5** 的上下文压缩工具与 **MCP Server**，专门防止冗长的构建日志、测试输出和 Diff 撑爆 Claude Code、Codex CLI、Cursor、Gemini CLI 的上下文窗口。

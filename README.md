@@ -5,6 +5,8 @@
 
 **English** | [简体中文](README.zh-CN.md)
 
+![ctxslim demo](docs/demo.gif)
+
 ![ctxslim preview](docs/preview.png)
 
 A **zero-dependency**, local **SQLite FTS5** context compressor and **MCP server** that stops verbose build logs, test suites, and diffs from flooding your AI coding agent's context window (Claude Code, Codex CLI, Cursor, Gemini CLI).
