@@ -100,6 +100,14 @@ pip install -e ".[dev]"
 pytest -q
 ```
 
+## Roadmap
+
+Tracked in [GitHub Issues](https://github.com/wang14721529-wq/ctxslim/issues):
+
+- [#1](https://github.com/wang14721529-wq/ctxslim/issues/1) — Toolchain-aware log compressors (`pytest`, `cargo`, `webpack`, `go test`)
+- [#2](https://github.com/wang14721529-wq/ctxslim/issues/2) — Automatic TTL / disk-budget pruning CLI (`ctxslim prune`) and `VACUUM` support
+- [#3](https://github.com/wang14721529-wq/ctxslim/issues/3) — Reproducible `benchmarks/` harness across real anonymized build/test logs
+
 ## License
 
 MIT

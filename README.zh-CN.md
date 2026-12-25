@@ -1,5 +1,9 @@
 # ctxslim
 
+[![CI](https://github.com/wang14721529-wq/ctxslim/actions/workflows/ci.yml/badge.svg)](https://github.com/wang14721529-wq/ctxslim/actions)
+[![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
+[![Glama MCP Server](https://glama.ai/mcp/servers/wang14721529-wq/ctxslim/badge)](https://glama.ai/mcp/servers/wang14721529-wq/ctxslim)
+
 [English](README.md) | **简体中文**
 
 ![ctxslim demo](docs/demo.gif)
@@ -70,6 +74,14 @@ ctxslim stats                                      # 查看累计节省字节与
 pip install -e ".[dev]"
 pytest -q
 ```
+
+## 路线图（Roadmap）
+
+对应追踪于 [GitHub Issues](https://github.com/wang14721529-wq/ctxslim/issues)：
+
+- [#1](https://github.com/wang14721529-wq/ctxslim/issues/1) — 面向常见工具链（`pytest`、`cargo`、`webpack`、`go test`）的专用日志折叠器
+- [#2](https://github.com/wang14721529-wq/ctxslim/issues/2) — 支持 `ctxslim prune` 命令与基于 TTL/磁盘上限的自动清理及 `VACUUM`
+- [#3](https://github.com/wang14721529-wq/ctxslim/issues/3) — 补充覆盖真实构建与测试日志的可复现 `benchmarks/` 评测脚本
 
 ## 许可证
 
