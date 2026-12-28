@@ -133,3 +133,35 @@ def test_cli_end_to_end(tmp_path, capsys):
     assert main(["--db", str(db), "stats", "--json"]) == 0
     st = json.loads(capsys.readouterr().out)
     assert st["entries"] == 1 and st["saved_pct"] > 50.0
+
+
+def test_toolchain_highlights_and_cli_prune(tmp_path, capsys):
+    # Toolchain-aware patterns (cargo, go test, vite)
+    lines = [f"Compiling crate_{i} v0.1.0" for i in range(1, 300)]
+    lines[120] = "error[E0308]: mismatched types in src/main.rs"
+    lines[121] = "--- FAIL: TestOrderTimeout (0.02s)"
+    lines[122] = "ERROR in ./src/App.tsx"
+    res = compress_output("\n".join(lines), max_chars=1800)
+    assert "error[E0308]" in res.summary
+    assert "--- FAIL: TestOrderTimeout" in res.summary
+    assert "ERROR in ./src/App.tsx" in res.summary
+
+    db = tmp_path / "prune.db"
+    store = ContextStore(db)
+    try:
+        for k in range(5):
+            store.ingest(f"s{k}", f"body {k}")
+        # Backdate one entry by 10 days to verify age-based pruning
+        old_id = store.list_entries(limit=10)[-1]["id"]
+        store._conn.execute("UPDATE entries SET created_at = created_at - 864000 WHERE id = ?", (old_id,))
+        store._conn.commit()
+    finally:
+        store.close()
+
+    assert main(["--db", str(db), "prune", "--days", "5", "--json"]) == 0
+    res_days = json.loads(capsys.readouterr().out)
+    assert res_days["removed"] == 1 and res_days["remaining"] == 4
+
+    assert main(["--db", str(db), "prune", "--keep", "2", "--vacuum", "--json"]) == 0
+    res_keep = json.loads(capsys.readouterr().out)
+    assert res_keep["removed"] == 2 and res_keep["remaining"] == 2 and res_keep["vacuumed"] is True

@@ -10,7 +10,8 @@ _ANSI_RE = re.compile(r"\x1b\[[0-9;?]*[ -/]*[@-~]|\x1b\][^\x07]*(?:\x07|\x1b\\)"
 _HIGHLIGHT_RE = re.compile(
     r"(?i)\b(error|failed|failure|exception|traceback|assertionerror|fatal|panic|warning|warn|"
     r"syntaxerror|typeerror|importerror|passed|skipped|summary|exit code|timed out)\b|"
-    r"^\s*(E\s{2,}|FAILED\s|ERROR\s|File \".*\", line \d+)"
+    r"^\s*(E\s{2,}|FAILED\s|ERROR\s|ERROR in\s|File \".*\", line \d+|"
+    r"error\[E\d+\]:|panicked at|--- FAIL:|FAIL\t|Build failed|short test summary info)"
 )
 _PROGRESS_RE = re.compile(r"^\s*(downloading|fetching|compiling|building|installing|reading|unpacking|\[\s*\d+/\d+\]|\d+%)", re.I)
 

@@ -85,6 +85,9 @@ ctxslim slice 3a8c447bfb 1995 2001
 
 # Check cumulative token savings
 ctxslim stats
+
+# Prune entries older than 30 days or keep newest 200 and reclaim disk space
+ctxslim prune --keep 200 --days 30 --vacuum
 ```
 
 ## Configuration

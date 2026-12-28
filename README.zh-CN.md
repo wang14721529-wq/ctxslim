@@ -66,6 +66,7 @@ ctxslim ingest build.log --max-chars 2000          # 索引大日志并吐出摘
 ctxslim search "ssl_handshake"                     # FTS5 BM25 全文检索
 ctxslim slice 3a8c447bfb 1995 2001                 # 精确查看指定行区间
 ctxslim stats                                      # 查看累计节省字节与 Token
+ctxslim prune --keep 200 --days 30 --vacuum        # 清理旧记录并执行 VACUUM 释放空间
 ```
 
 ## 开发与测试

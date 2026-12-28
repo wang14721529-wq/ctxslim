@@ -209,19 +209,37 @@ class ContextStore:
         ).fetchall()
         return [dict(r) for r in rows]
 
-    def prune(self, keep_latest: int = 200) -> int:
-        keep_latest = max(1, int(keep_latest))
-        rows = self._conn.execute(
-            "SELECT id FROM entries ORDER BY created_at DESC LIMIT -1 OFFSET ?", (keep_latest,)
-        ).fetchall()
-        ids = [r["id"] for r in rows]
-        if not ids:
+    def prune(
+        self,
+        keep_latest: Optional[int] = 200,
+        max_age_days: Optional[float] = None,
+        vacuum: bool = False,
+    ) -> int:
+        """Delete entries exceeding ``keep_latest`` or older than ``max_age_days``."""
+        to_delete: set[str] = set()
+        if keep_latest is not None:
+            keep_n = max(0, int(keep_latest))
+            rows = self._conn.execute(
+                "SELECT id FROM entries ORDER BY created_at DESC LIMIT -1 OFFSET ?", (keep_n,)
+            ).fetchall()
+            to_delete.update(r["id"] for r in rows)
+        if max_age_days is not None:
+            cutoff = time.time() - max(0.0, float(max_age_days)) * 86400.0
+            rows = self._conn.execute(
+                "SELECT id FROM entries WHERE created_at < ?", (cutoff,)
+            ).fetchall()
+            to_delete.update(r["id"] for r in rows)
+        if not to_delete:
+            if vacuum:
+                self._conn.execute("VACUUM")
             return 0
         with self._conn:
-            for eid in ids:
+            for eid in to_delete:
                 self._conn.execute("DELETE FROM chunks_fts WHERE entry_id = ?", (eid,))
                 self._conn.execute("DELETE FROM entries WHERE id = ?", (eid,))
-        return len(ids)
+        if vacuum:
+            self._conn.execute("VACUUM")
+        return len(to_delete)
 
     def stats(self) -> dict:
         row = self._conn.execute(

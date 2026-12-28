@@ -48,6 +48,12 @@ def build_parser() -> argparse.ArgumentParser:
     st = sub.add_parser("stats", help="Show cumulative bytes and estimated tokens saved")
     st.add_argument("--json", action="store_true")
 
+    pr = sub.add_parser("prune", help="Prune old or excess indexed entries and optionally VACUUM")
+    pr.add_argument("--keep", type=int, default=None, help="Keep only the newest N entries")
+    pr.add_argument("--days", type=float, default=None, help="Delete entries older than N days")
+    pr.add_argument("--vacuum", action="store_true", help="Reclaim SQLite free pages via VACUUM")
+    pr.add_argument("--json", action="store_true")
+
     sub.add_parser("mcp", help="Start the stdio MCP JSON-RPC 2.0 server")
     return p
 
@@ -119,6 +125,16 @@ def main(argv: Optional[List[str]] = None) -> int:
                     f"Entries: {st['entries']} | Raw: {st['raw_bytes']} B -> Slim: {st['slim_bytes']} B "
                     f"(saved {st['saved_pct']}%, ~{st['est_tokens_saved']} tokens)"
                 )
+            return 0
+
+        if args.cmd == "prune":
+            keep = 200 if (args.keep is None and args.days is None) else args.keep
+            removed = store.prune(keep_latest=keep, max_age_days=args.days, vacuum=args.vacuum)
+            remaining = store.stats()["entries"]
+            if args.json:
+                print(json.dumps({"removed": removed, "remaining": remaining, "vacuumed": bool(args.vacuum)}, indent=2))
+            else:
+                print(f"Pruned {removed} entries ({remaining} remaining)")
             return 0
 
         if args.cmd == "mcp":
