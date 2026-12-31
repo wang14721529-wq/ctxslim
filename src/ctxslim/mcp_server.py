@@ -6,7 +6,7 @@ import sys
 from typing import Any, Dict, IO, List, Optional
 
 from . import __version__
-from .compressor import compress_output
+from .compressor import compress_output, distill_html
 from .runner import run_and_slim
 from .store import ContextStore
 
@@ -37,6 +37,7 @@ TOOLS: List[Dict[str, Any]] = [
                 "text": {"type": "string"},
                 "source": {"type": "string", "default": "manual"},
                 "max_chars": {"type": "integer", "default": 2400},
+                "strip_html": {"type": "boolean", "default": False},
             },
         },
     },
@@ -92,6 +93,8 @@ class CtxSlimMCPServer:
 
         if name == "ingest_text":
             text = str(args["text"])
+            if args.get("strip_html"):
+                text = distill_html(text)
             source = str(args.get("source", "manual"))
             max_chars = int(args.get("max_chars", 2400))
             eid = self.store.ingest(source=source, content=text)

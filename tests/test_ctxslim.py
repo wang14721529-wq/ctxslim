@@ -4,7 +4,7 @@ import sys
 from pathlib import Path
 
 from ctxslim.cli import main
-from ctxslim.compressor import compress_output, estimate_tokens, fold_repetitive_lines, strip_ansi_and_cr
+from ctxslim.compressor import compress_output, distill_html, estimate_tokens, fold_repetitive_lines, strip_ansi_and_cr
 from ctxslim.mcp_server import CtxSlimMCPServer
 from ctxslim.runner import run_and_slim
 from ctxslim.store import ContextStore
@@ -165,3 +165,27 @@ def test_toolchain_highlights_and_cli_prune(tmp_path, capsys):
     assert main(["--db", str(db), "prune", "--keep", "2", "--vacuum", "--json"]) == 0
     res_keep = json.loads(capsys.readouterr().out)
     assert res_keep["removed"] == 2 and res_keep["remaining"] == 2 and res_keep["vacuumed"] is True
+
+
+def test_distill_html_and_ingest_strip_html(tmp_path, capsys):
+    html = (
+        "<html><head><style>body{color:red}</style><script>alert(1)</script></head>"
+        "<body><h1>Build Guide</h1><p>Read <a href='https://example.com/docs'>the docs</a>.</p>"
+        "<ul><li>Step one</li><li>Step two</li></ul>"
+        "<pre>pytest -q</pre></body></html>"
+    )
+    md = distill_html(html)
+    assert "alert(1)" not in md
+    assert "color:red" not in md
+    assert "# Build Guide" in md
+    assert "[the docs](https://example.com/docs)" in md
+    assert "- Step one" in md
+    assert "pytest -q" in md
+
+    db = tmp_path / "html.db"
+    page = tmp_path / "page.html"
+    page.write_text(html, encoding="utf-8")
+    assert main(["--db", str(db), "ingest", str(page), "--strip-html"]) == 0
+    out = capsys.readouterr().out
+    assert "# Build Guide" in out
+    assert "<script>" not in out

@@ -8,7 +8,7 @@ from pathlib import Path
 from typing import List, Optional
 
 from . import __version__
-from .compressor import compress_output
+from .compressor import compress_output, distill_html
 from .mcp_server import CtxSlimMCPServer
 from .runner import run_and_slim
 from .store import ContextStore
@@ -33,6 +33,7 @@ def build_parser() -> argparse.ArgumentParser:
     i.add_argument("path", help="File path or '-' for stdin")
     i.add_argument("--source", default="")
     i.add_argument("--max-chars", type=int, default=2400)
+    i.add_argument("--strip-html", action="store_true", help="Distill HTML into compact Markdown before indexing")
 
     s = sub.add_parser("search", help="BM25 full-text search across indexed entries")
     s.add_argument("query", help="Search keywords")
@@ -91,6 +92,8 @@ def main(argv: Optional[List[str]] = None) -> int:
                 p = Path(args.path)
                 text = p.read_text(encoding="utf-8", errors="replace")
                 src = args.source or p.name
+            if getattr(args, "strip_html", False):
+                text = distill_html(text)
             eid = store.ingest(source=src, content=text)
             comp = compress_output(text, max_chars=args.max_chars, entry_id=eid)
             store.update_compression_stats(eid, comp.slim_bytes, comp.est_tokens_raw, comp.est_tokens_slim)

@@ -63,6 +63,7 @@ pip install .
 ```bash
 ctxslim run -- pytest -vv                          # 运行命令并压缩输出
 ctxslim ingest build.log --max-chars 2000          # 索引大日志并吐出摘要
+ctxslim ingest page.html --strip-html              # 将 HTML 蒸馏为紧凑 Markdown 后索引
 ctxslim search "ssl_handshake"                     # FTS5 BM25 全文检索
 ctxslim slice 3a8c447bfb 1995 2001                 # 精确查看指定行区间
 ctxslim stats                                      # 查看累计节省字节与 Token

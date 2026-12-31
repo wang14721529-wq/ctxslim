@@ -74,8 +74,9 @@ Exposed MCP tools:
 # Run any noisy build/test command with compressed output
 ctxslim run -- pytest -vv
 
-# Index a huge log file and get a compact summary
+# Index a huge log file (or distill an HTML doc into compact Markdown)
 ctxslim ingest build.log --max-chars 2000
+ctxslim ingest page.html --strip-html
 
 # BM25 full-text search across everything you indexed
 ctxslim search "undefined reference ssl_handshake"

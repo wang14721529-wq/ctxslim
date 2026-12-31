@@ -1,6 +1,7 @@
 """Terminal output cleaner and structured log compressor for LLM context windows."""
 from __future__ import annotations
 
+from html.parser import HTMLParser
 import math
 import re
 from dataclasses import dataclass
@@ -40,6 +41,105 @@ def strip_ansi_and_cr(text: str) -> str:
     if text.endswith("\n") and out_lines and out_lines[-1] == "":
         out_lines.pop()
     return "\n".join(out_lines)
+
+
+class _HTMLDistiller(HTMLParser):
+    """Lightweight stdlib HTML-to-Markdown distiller (drops scripts/styles/nav chrome)."""
+
+    _SKIP_TAGS = {"script", "style", "noscript", "svg", "template"}
+    _BLOCK_TAGS = {"p", "div", "section", "article", "blockquote", "pre", "tr", "br", "hr"}
+
+    def __init__(self) -> None:
+        super().__init__(convert_charrefs=True)
+        self._skip_depth = 0
+        self._in_pre = False
+        self._parts: List[str] = []
+        self._link_href: str = ""
+        self._link_text: List[str] = []
+
+    def handle_starttag(self, tag: str, attrs) -> None:
+        t = tag.lower()
+        if t in self._SKIP_TAGS:
+            self._skip_depth += 1
+            return
+        if self._skip_depth:
+            return
+        if t in {"h1", "h2", "h3", "h4"}:
+            self._parts.append(f"\n{'#' * int(t[1])} ")
+        elif t == "li":
+            self._parts.append("\n- ")
+        elif t == "pre":
+            self._in_pre = True
+            self._parts.append("\n```\n")
+        elif t == "code" and not self._in_pre:
+            self._parts.append("`")
+        elif t == "a":
+            href = dict(attrs).get("href", "") or ""
+            self._link_href = href.strip()
+            self._link_text = []
+        elif t in self._BLOCK_TAGS:
+            self._parts.append("\n")
+
+    def handle_endtag(self, tag: str) -> None:
+        t = tag.lower()
+        if t in self._SKIP_TAGS:
+            self._skip_depth = max(0, self._skip_depth - 1)
+            return
+        if self._skip_depth:
+            return
+        if t in {"h1", "h2", "h3", "h4"}:
+            self._parts.append("\n")
+        elif t == "pre":
+            self._in_pre = False
+            self._parts.append("\n```\n")
+        elif t == "code" and not self._in_pre:
+            self._parts.append("`")
+        elif t == "a":
+            label = " ".join("".join(self._link_text).split())
+            if label and self._link_href and not self._link_href.startswith("javascript:"):
+                self._parts.append(f"[{label}]({self._link_href})")
+            elif label:
+                self._parts.append(label)
+            self._link_href = ""
+            self._link_text = []
+        elif t in self._BLOCK_TAGS:
+            self._parts.append("\n")
+
+    def handle_data(self, data: str) -> None:
+        if self._skip_depth:
+            return
+        if self._link_href or self._link_text:
+            self._link_text.append(data)
+            return
+        if self._in_pre:
+            self._parts.append(data)
+        else:
+            cleaned = re.sub(r"[ \t\r\n]+", " ", data)
+            if cleaned:
+                self._parts.append(cleaned)
+
+    def result(self) -> str:
+        raw = "".join(self._parts)
+        lines = [ln.strip() for ln in raw.splitlines()]
+        collapsed: List[str] = []
+        blank = False
+        for ln in lines:
+            if not ln:
+                if not blank and collapsed:
+                    collapsed.append("")
+                blank = True
+            else:
+                collapsed.append(ln)
+                blank = False
+        return "\n".join(collapsed).strip()
+
+
+def distill_html(html: str) -> str:
+    """Distill noisy HTML documents into clean, compact Markdown text."""
+    parser = _HTMLDistiller()
+    parser.feed(html)
+    parser.close()
+    return parser.result()
 
 
 def fold_repetitive_lines(lines: List[str]) -> Tuple[List[str], int]:
