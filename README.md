@@ -102,7 +102,10 @@ ctxslim prune --keep 200 --days 30 --vacuum
 ```bash
 pip install -e ".[dev]"
 pytest -q
+python benchmarks/run_bench.py
 ```
+
+See [`benchmarks/README.md`](benchmarks/README.md) for the reproducible 5-workload compression & BM25 recall harness.
 
 ## Roadmap
 

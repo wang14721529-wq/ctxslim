@@ -9,10 +9,12 @@ from typing import List, Tuple
 
 _ANSI_RE = re.compile(r"\x1b\[[0-9;?]*[ -/]*[@-~]|\x1b\][^\x07]*(?:\x07|\x1b\\)")
 _HIGHLIGHT_RE = re.compile(
-    r"(?i)\b(error|failed|failure|exception|traceback|assertionerror|fatal|panic|warning|warn|"
-    r"syntaxerror|typeerror|importerror|passed|skipped|summary|exit code|timed out)\b|"
+    r"(?i)\b(error|failed|failure|exception|traceback|assertionerror|runtimeerror|valueerror|"
+    r"keyerror|oserror|fatal|panic|warning|warn|syntaxerror|typeerror|importerror|"
+    r"exit code|timed out)\b|"
     r"^\s*(E\s{2,}|FAILED\s|ERROR\s|ERROR in\s|File \".*\", line \d+|"
-    r"error\[E\d+\]:|panicked at|--- FAIL:|FAIL\t|Build failed|short test summary info)"
+    r"error\[E\d+\]:|panicked at|--- FAIL:|FAIL\t|Build failed|short test summary info|"
+    r"=+.*\b(failed|passed|errors?)\b.*=+)"
 )
 _PROGRESS_RE = re.compile(r"^\s*(downloading|fetching|compiling|building|installing|reading|unpacking|\[\s*\d+/\d+\]|\d+%)", re.I)
 
@@ -265,6 +267,18 @@ def compress_output(
             sections.append("--- TAIL ---\n" + "\n".join(tail))
 
         summary = "\n\n".join(sections)
+        if len(summary) > max_chars and highlights:
+            # Preserve highlights by trimming head/tail line budgets first.
+            hl_block = "--- HIGHLIGHTS (errors/warnings/summary) ---\n" + "\n".join(highlights)
+            slim_head = head[: min(6, len(head))]
+            slim_tail = tail[-min(8, len(tail)) :] if tail else []
+            compact_parts = []
+            if slim_head:
+                compact_parts.append("--- HEAD ---\n" + "\n".join(slim_head))
+            compact_parts.append(hl_block)
+            if slim_tail:
+                compact_parts.append("--- TAIL ---\n" + "\n".join(slim_tail))
+            summary = "\n\n".join(compact_parts)
         if len(summary) > max_chars:
             keep = max(200, max_chars - 160)
             half = keep // 2

@@ -189,3 +189,22 @@ def test_distill_html_and_ingest_strip_html(tmp_path, capsys):
     out = capsys.readouterr().out
     assert "# Build Guide" in out
     assert "<script>" not in out
+
+
+def test_benchmark_harness_runs_and_recalls(capsys):
+    import importlib.util
+
+    bench_path = Path(__file__).resolve().parents[1] / "benchmarks" / "run_bench.py"
+    spec = importlib.util.spec_from_file_location("ctxslim_run_bench", bench_path)
+    assert spec is not None and spec.loader is not None
+    mod = importlib.util.module_from_spec(spec)
+    sys.modules["ctxslim_run_bench"] = mod
+    spec.loader.exec_module(mod)
+
+    results = mod.run_benchmarks()
+    assert len(results) == 5
+    assert all(r.recall_ok for r in results)
+    assert all(r.saved_pct >= 75.0 for r in results)
+    assert mod.main(["--json"]) == 0
+    payload = json.loads(capsys.readouterr().out)
+    assert len(payload) == 5

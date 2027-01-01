@@ -75,7 +75,10 @@ ctxslim prune --keep 200 --days 30 --vacuum        # 清理旧记录并执行 VA
 ```bash
 pip install -e ".[dev]"
 pytest -q
+python benchmarks/run_bench.py
 ```
+
+可复现的多工具链压缩与 BM25 召回评测说明见 [`benchmarks/README.md`](benchmarks/README.md)。
 
 ## 路线图（Roadmap）
 
